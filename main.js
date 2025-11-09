@@ -1,132 +1,98 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-canvas.width = innerWidth;
-canvas.height = innerHeight;
+const scoreDisplay = document.getElementById('score');
 
-let centerX = canvas.width / 2;
-let centerY = canvas.height / 2;
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let radius = 120;
 let angle = 0;
+let loop = 1; // 1 = outer, 0 = inner
 let speed = 0.03;
-let score = 0;
-let gameOver = false;
-
-let playerRadius = 120;
-let innerRadius = 100;
-let outerRadius = 140;
-let onOuterTrack = false;
-
 let obstacles = [];
-let spawnTimer = 0;
-const SPAWN_INTERVAL = 100; // frames
-const OBSTACLE_WIDTH = 20;
+let score = 0;
+let alive = true;
 
 function spawnObstacle() {
-  const radius = Math.random() < 0.5 ? innerRadius : outerRadius;
-  const startAngle = Math.random() * Math.PI * 2;
-  obstacles.push({ radius, angle: startAngle });
-}
-
-function drawRing(radius, color) {
-  ctx.beginPath();
-  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-}
-
-function drawPlayer() {
-  const x = centerX + Math.cos(angle) * playerRadius;
-  const y = centerY + Math.sin(angle) * playerRadius;
-  ctx.beginPath();
-  ctx.arc(x, y, 8, 0, Math.PI * 2);
-  ctx.fillStyle = '#00ffcc';
-  ctx.fill();
-}
-
-function drawObstacles() {
-  for (let obs of obstacles) {
-    const ox = centerX + Math.cos(obs.angle) * obs.radius;
-    const oy = centerY + Math.sin(obs.angle) * obs.radius;
-    ctx.beginPath();
-    ctx.arc(ox, oy, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ff3b3b';
-    ctx.fill();
-  }
-}
-
-function updateObstacles() {
-  for (let obs of obstacles) {
-    obs.angle += speed;
-  }
-
-  obstacles = obstacles.filter(obs => {
-    const dx = Math.cos(angle) * playerRadius - Math.cos(obs.angle) * obs.radius;
-    const dy = Math.sin(angle) * playerRadius - Math.sin(obs.angle) * obs.radius;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 15) {
-      gameOver = true;
-    }
-    return true;
+  obstacles.push({
+    angle: Math.random() * Math.PI * 2,
+    loop: Math.random() < 0.5 ? 0 : 1
   });
 }
 
-window.addEventListener('keydown', e => {
-  if (e.key.toLowerCase() === ' ' && !gameOver) {
-    onOuterTrack = !onOuterTrack;
-    playerRadius = onOuterTrack ? outerRadius : innerRadius;
-  }
-  if (e.key.toLowerCase() === 'r' && gameOver) {
-    resetGame();
-  }
-});
-
-function resetGame() {
-  angle = 0;
-  speed = 0.03;
-  score = 0;
-  obstacles = [];
-  spawnTimer = 0;
-  onOuterTrack = false;
-  playerRadius = innerRadius;
-  gameOver = false;
-}
-
 function update() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (!gameOver) {
-    angle += speed;
-    score++;
-
-    spawnTimer++;
-    if (spawnTimer >= SPAWN_INTERVAL) {
-      spawnObstacle();
-      spawnTimer = 0;
-    }
-
-    updateObstacles();
-
-    drawRing(innerRadius, '#333');
-    drawRing(outerRadius, '#333');
-    drawObstacles();
-    drawPlayer();
-
-    ctx.fillStyle = 'white';
-    ctx.font = '20px monospace';
-    ctx.fillText(`Score: ${score}`, 20, 30);
-
-    // Gradually increase speed
-    speed += 0.00002;
-  } else {
-    ctx.fillStyle = 'white';
-    ctx.font = '36px monospace';
-    ctx.fillText('GAME OVER', centerX - 100, centerY - 10);
-    ctx.font = '20px monospace';
-    ctx.fillText(`Final Score: ${score}`, centerX - 60, centerY + 30);
-    ctx.fillText('Press [R] to restart', centerX - 90, centerY + 70);
-  }
-
+  if (!alive) return;
+  angle += speed;
+  score += 0.05;
+  if (Math.random() < 0.02) spawnObstacle();
+  draw();
+  detectCollision();
+  scoreDisplay.textContent = `Score: ${Math.floor(score)}`;
   requestAnimationFrame(update);
 }
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  // Draw orbits
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 2;
+  [100, 140].forEach(r => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Player
+  const r = loop ? 140 : 100;
+  const x = cx + Math.cos(angle) * r;
+  const y = cy + Math.sin(angle) * r;
+  ctx.fillStyle = '#00ffaa';
+  ctx.beginPath();
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Obstacles
+  ctx.fillStyle = '#ff004c';
+  obstacles.forEach(o => {
+    const ox = cx + Math.cos(o.angle) * (o.loop ? 140 : 100);
+    const oy = cy + Math.sin(o.angle) * (o.loop ? 140 : 100);
+    ctx.beginPath();
+    ctx.arc(ox, oy, 12, 0, Math.PI * 2);
+    ctx.fill();
+    o.angle += speed * 1.1; // rotate obstacles
+  });
+}
+
+function detectCollision() {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const r = loop ? 140 : 100;
+  const px = cx + Math.cos(angle) * r;
+  const py = cy + Math.sin(angle) * r;
+
+  for (let o of obstacles) {
+    const ox = cx + Math.cos(o.angle) * (o.loop ? 140 : 100);
+    const oy = cy + Math.sin(o.angle) * (o.loop ? 140 : 100);
+    const dist = Math.hypot(px - ox, py - oy);
+    if (dist < 18) {
+      alive = false;
+      scoreDisplay.textContent = `Game Over — Final Score: ${Math.floor(score)}`;
+    }
+  }
+}
+
+function toggleLoop() {
+  if (!alive) location.reload();
+  loop = 1 - loop;
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') toggleLoop();
+});
+window.addEventListener('mousedown', toggleLoop);
+window.addEventListener('touchstart', toggleLoop);
 
 update();

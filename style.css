@@ -2,14 +2,32 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: radial-gradient(circle at center, #121212, #050505);
+  background: radial-gradient(circle at center, #0b0c10 60%, #040406);
+  font-family: "Orbitron", sans-serif;
+  color: #f0f0f0;
   height: 100%;
-  font-family: monospace;
-  color: white;
+  text-align: center;
 }
 
-canvas {
-  display: block;
-  width: 100vw;
-  height: 100vh;
+#ui {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+h1 {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  font-size: 0.9rem;
+  margin: 0.3rem;
+}
+
+#score {
+  margin-top: 1rem;
+  font-weight: bold;
+  color: #00ffaa;
 }
